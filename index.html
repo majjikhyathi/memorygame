@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TeenyTalesCo Memory Game</title>
+<style>
+    body {
+        margin: 0;
+        font-family: 'Comic Sans MS', cursive, sans-serif;
+        background: linear-gradient(to right, #d6f5b0 50%, #f7d7c4 50%);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+    }
+
+    header {
+        text-align: center;
+        padding: 10px;
+        font-size: 2rem;
+        font-weight: bold;
+        color: #ff6f91;
+        text-shadow: 1px 1px 3px rgba(0,0,0,0.1);
+    }
+
+    .scoreboard {
+        width: 100%;
+        display: flex;
+        justify-content: space-between;
+        padding: 0 20px;
+        font-size: 1.5rem;
+        font-weight: bold;
+    }
+
+    .player {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 5px 10px;
+        border-radius: 10px;
+        transition: background 0.3s, box-shadow 0.3s;
+    }
+
+    .active {
+        background: rgba(255, 255, 255, 0.5);
+        box-shadow: 0 0 10px rgba(255,255,255,0.8);
+    }
+
+    .score {
+        background: white;
+        color: #444;
+        border-radius: 50%;
+        width: 40px;
+        height: 40px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+    }
+
+    .grid {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        gap: 5px;
+        padding: 15px;
+        max-width: 95vw;
+    }
+
+    .card {
+        background: #9b59b6;
+        border-radius: 10px;
+        box-shadow: 0 3px 6px rgba(0,0,0,0.2);
+        aspect-ratio: 1/1;
+        cursor: pointer;
+        transition: transform 0.2s, background 0.3s;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 2rem;
+        color: transparent;
+        user-select: none;
+    }
+
+    .card.flipped {
+        background: #f1c40f;
+        color: black;
+        transform: rotateY(180deg);
+    }
+
+    /* Winner popup */
+    .winner-popup {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0,0,0,0.6);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        visibility: hidden;
+        opacity: 0;
+        transition: opacity 0.3s;
+    }
+
+    .winner-popup.show {
+        visibility: visible;
+        opacity: 1;
+    }
+
+    .winner-box {
+        background: white;
+        padding: 20px 40px;
+        border-radius: 15px;
+        text-align: center;
+        font-size: 1.5rem;
+        font-weight: bold;
+        color: #333;
+        box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+    }
+
+    .winner-box button {
+        margin-top: 10px;
+        padding: 8px 15px;
+        border: none;
+        background: #ff6f91;
+        color: white;
+        border-radius: 10px;
+        font-size: 1rem;
+        cursor: pointer;
+    }
+
+</style>
+</head>
+<body>
+
+<header>TeenyTalesCo</header>
+
+<div class="scoreboard">
+    <div id="p1" class="player active" style="color:green;">
+        <div class="score" id="score1">0</div>
+        Player 1
+    </div>
+    <div id="p2" class="player" style="color:brown;">
+        Player 2
+        <div class="score" id="score2">0</div>
+    </div>
+</div>
+
+<div class="grid" id="gameGrid"></div>
+
+<!-- Winner popup -->
+<div class="winner-popup" id="winnerPopup">
+    <div class="winner-box">
+        <div id="winnerText">Winner!</div>
+        <button onclick="location.reload()">Play Again</button>
+    </div>
+</div>
+
+<script>
+    const fruits = ["🍎","🍌","🍇","🍉","🍓","🍑","🍍","🥝","🍒","🥥",
+                    "🍋","🍐","🍈","🍊","🍏","🥭","🍆","🥕","🌽","🍄","🥔"];
+
+    const gameGrid = document.getElementById("gameGrid");
+    const score1Display = document.getElementById("score1");
+    const score2Display = document.getElementById("score2");
+    const p1Panel = document.getElementById("p1");
+    const p2Panel = document.getElementById("p2");
+    const winnerPopup = document.getElementById("winnerPopup");
+    const winnerText = document.getElementById("winnerText");
+
+    let score1 = 0;
+    let score2 = 0;
+    let currentPlayer = 1;
+    let flippedCards = [];
+    let lockBoard = false;
+    let totalMatches = 0;
+
+    // Create pairs (42 cards)
+    let values = [...fruits, ...fruits];
+    values.sort(() => Math.random() - 0.5);
+
+    values.forEach(value => {
+        const card = document.createElement("div");
+        card.classList.add("card");
+        card.dataset.value = value;
+        card.textContent = value;
+        card.style.color = "transparent";
+        card.addEventListener("click", () => flipCard(card));
+        gameGrid.appendChild(card);
+    });
+
+    function flipCard(card) {
+        if (lockBoard || card.classList.contains("flipped")) return;
+
+        card.classList.add("flipped");
+        card.style.color = "black";
+        flippedCards.push(card);
+
+        if (flippedCards.length === 2) {
+            lockBoard = true;
+            setTimeout(checkMatch, 800);
+        }
+    }
+
+    function checkMatch() {
+        const [card1, card2] = flippedCards;
+        if (card1.dataset.value === card2.dataset.value) {
+            totalMatches++;
+            if (currentPlayer === 1) {
+                score1++;
+                score1Display.textContent = score1;
+            } else {
+                score2++;
+                score2Display.textContent = score2;
+            }
+            checkWinner();
+        } else {
+            card1.classList.remove("flipped");
+            card2.classList.remove("flipped");
+            card1.style.color = "transparent";
+            card2.style.color = "transparent";
+            switchTurn();
+        }
+        flippedCards = [];
+        lockBoard = false;
+    }
+
+    function switchTurn() {
+        currentPlayer = currentPlayer === 1 ? 2 : 1;
+        if (currentPlayer === 1) {
+            p1Panel.classList.add("active");
+            p2Panel.classList.remove("active");
+        } else {
+            p2Panel.classList.add("active");
+            p1Panel.classList.remove("active");
+        }
+    }
+
+    function checkWinner() {
+        if (totalMatches === fruits.length) {
+            let winner;
+            if (score1 > score2) winner = "Player 1 Wins! 🏆";
+            else if (score2 > score1) winner = "Player 2 Wins! 🏆";
+            else winner = "It's a Tie! 🤝";
+            winnerText.textContent = winner;
+            winnerPopup.classList.add("show");
+        }
+    }
+</script>
+
+</body>
+</html>
